@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Task Manager • Progress Tracker</title>
+  <style>
+    :root{
+      --bg:#0f172a;           /* slate-900 */
+      --panel:#111827;        /* gray-900 */
+      --muted:#94a3b8;        /* slate-400 */
+      --text:#e5e7eb;         /* gray-200 */
+      --accent:#60a5fa;       /* blue-400 */
+      --accent-2:#34d399;     /* emerald-400 */
+      --danger:#f87171;       /* red-400 */
+      --warn:#f59e0b;         /* amber-500 */
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 16px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica Neue, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 80% -10%, #1e293b 0%, var(--bg) 40%) fixed;
+      color:var(--text);
+      display:flex; align-items:flex-start; justify-content:center;
+      padding:40px 20px;
+    }
+    .app{
+      width:min(1100px, 100%);
+      display:grid; gap:20px;
+      grid-template-columns: 360px 1fr;
+    }
+    @media (max-width: 900px){ .app{grid-template-columns: 1fr} }
+
+    .card{ background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02)); border:1px solid rgba(255,255,255,.08); backdrop-filter: blur(6px); border-radius:var(--radius); box-shadow:var(--shadow); }
+
+    header.card{ padding:24px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+    header h1{ font-size:clamp(20px, 2vw, 28px); margin:0; letter-spacing:.3px }
+    .muted{ color:var(--muted); }
+
+    .progress{ display:flex; align-items:center; gap:18px; }
+    .bar{ position:relative; width:220px; height:10px; background:#0b1220; border-radius:99px; overflow:hidden; border:1px solid rgba(255,255,255,.08)}
+    .bar > span{ position:absolute; inset:0; width:0%; background:linear-gradient(90deg, var(--accent), var(--accent-2)); box-shadow:0 0 20px rgba(52,211,153,.4) inset }
+    .pill{ font-variant-numeric:tabular-nums; font-weight:600; padding:6px 10px; border-radius:999px; background:#0b1220; border:1px solid rgba(255,255,255,.1) }
+
+    .panel{ padding:20px }
+
+    .form{ display:grid; gap:12px }
+    .row{ display:grid; grid-template-columns: 1fr 1fr; gap:10px }
+    @media (max-width: 520px){ .row{grid-template-columns:1fr} }
+
+    label{ font-size:12px; color:var(--muted) }
+    input[type="text"], input[type="date"], select{ width:100%; background:#0b1220; color:var(--text); border:1px solid rgba(255,255,255,.12); padding:12px 12px; border-radius:12px; outline:none; transition:.2s border, .2s transform }
+    input[type="text"]:focus, input[type="date"]:focus, select:focus{ border-color:var(--accent); }
+
+    .actions{ display:flex; gap:10px; align-items:center }
+    button{ appearance:none; border:none; background:var(--accent); color:#0b1220; font-weight:700; padding:12px 14px; border-radius:12px; cursor:pointer; transition:filter .15s ease, transform .03s ease }
+    button:active{ transform:translateY(1px) }
+    .ghost{ background:transparent; color:var(--text); border:1px solid rgba(255,255,255,.14) }
+    .danger{ background:var(--danger); color:#0b1220 }
+
+    .tabs{ display:flex; gap:8px; padding:12px; border-bottom:1px solid rgba(255,255,255,.08) }
+    .tab{ padding:8px 12px; border-radius:10px; cursor:pointer; font-weight:600; color:var(--muted); user-select:none }
+    .tab.active{ color:var(--text); background:#0b1220; border:1px solid rgba(255,255,255,.12) }
+
+    .toolbar{ display:flex; gap:10px; padding:12px; justify-content:space-between; align-items:center; flex-wrap:wrap }
+    .search{ flex:1; min-width:240px }
+
+    ul#list{ list-style:none; margin:0; padding:0 }
+    .item{ display:grid; grid-template-columns: auto 1fr auto; gap:12px; align-items:center; padding:14px 16px; border-top:1px solid rgba(255,255,255,.06) }
+    .item:hover{ background:rgba(255,255,255,.02) }
+    .item:last-child{ border-bottom-left-radius:var(--radius); border-bottom-right-radius:var(--radius) }
+
+    .title{ font-weight:600 }
+    .meta{ display:flex; gap:8px; flex-wrap:wrap }
+    .tag{ font-size:12px; padding:4px 8px; border-radius:999px; border:1px solid rgba(255,255,255,.12); color:var(--muted) }
+    .tag.pri-high{ color:#0b1220; background:var(--danger); border-color:transparent }
+    .tag.pri-med{ color:#0b1220; background:var(--warn); border-color:transparent }
+    .tag.pri-low{ color:#0b1220; background:var(--accent-2); border-color:transparent }
+
+    .controls{ display:flex; gap:8px }
+    .icon-btn{ background:transparent; border:1px solid rgba(255,255,255,.14); color:var(--text); padding:8px 10px; border-radius:10px; cursor:pointer }
+    .icon-btn[aria-label="Delete"]{ border-color: rgba(248,113,113,.5) }
+    .icon-btn[aria-label="Edit"]{ border-color: rgba(96,165,250,.5) }
+
+    .empty{ padding:24px; text-align:center; color:var(--muted) }
+
+    /* Checkbox styling */
+    .check{ width:22px; height:22px; border-radius:6px; border:1px solid rgba(255,255,255,.18); display:inline-grid; place-items:center; cursor:pointer; background:#0b1220 }
+    .check input{ appearance:none; width:0; height:0 }
+    .check svg{ opacity:0; transition:.15s opacity ease }
+    .check.done{ background:linear-gradient(135deg, var(--accent), var(--accent-2)); border-color:transparent }
+    .check.done svg{ opacity:1 }
+
+    .strike{ text-decoration: line-through; color: var(--muted) }
+
+    footer.panel{ display:flex; justify-content:space-between; align-items:center; gap:12px }
+
+    /* Dialog */
+    dialog{ width:min(520px, 96vw); border:none; border-radius:16px; background:var(--panel); color:var(--text); box-shadow:var(--shadow); }
+    dialog::backdrop{ background: rgba(2,6,23,.6); backdrop-filter: blur(2px) }
+    .dialog-body{ padding:18px }
+    .dialog-actions{ display:flex; justify-content:flex-end; gap:10px; padding:0 18px 18px }
+
+    a.link{ color:var(--accent) }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="card" aria-live="polite">
+      <div>
+        <h1>Task Manager <span class="muted">• Progress Tracker</span></h1>
+        <div class="muted" id="statsLine">0 tasks • 0 completed • 0 due today</div>
+      </div>
+      <div class="progress" title="Overall completion">
+        <div class="bar" aria-hidden="true"><span id="progressFill"></span></div>
+        <div class="pill" id="progressPct">0%</div>
+      </div>
+    </header>
+
+    <!-- Left: Create / Filters -->
+    <section class="card panel" aria-labelledby="createTitle">
+      <h2 id="createTitle" style="margin:0 0 8px 0">Add a task</h2>
+      <form class="form" id="createForm">
+        <div>
+          <label for="title">Title</label>
+          <input id="title" name="title" type="text" required placeholder="e.g., Finish literature survey" />
+        </div>
+        <div class="row">
+          <div>
+            <label for="due">Due date</label>
+            <input id="due" name="due" type="date" />
+          </div>
+          <div>
+            <label for="priority">Priority</label>
+            <select id="priority" name="priority">
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit">Add Task</button>
+          <button type="button" class="ghost" id="exportBtn" title="Download tasks as JSON">Export</button>
+          <label class="ghost" style="padding:12px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.14); cursor:pointer">
+            Import <input id="importFile" type="file" accept="application/json" style="display:none" />
+          </label>
+        </div>
+      </form>
+
+      <hr style="border:none; border-top:1px solid rgba(255,255,255,.08); margin:16px 0"/>
+
+      <div>
+        <h3 style="margin:0 0 8px 0">Filters</h3>
+        <div class="actions" style="flex-wrap:wrap">
+          <button type="button" class="ghost" data-filter="all">All</button>
+          <button type="button" class="ghost" data-filter="active">Active</button>
+          <button type="button" class="ghost" data-filter="completed">Completed</button>
+          <button type="button" class="ghost" data-sort="due">Sort by Due</button>
+          <button type="button" class="ghost" data-sort="priority">Sort by Priority</button>
+          <button type="button" class="danger" id="clearCompleted">Clear Completed</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: List -->
+    <section class="card" aria-labelledby="listTitle">
+      <div class="tabs">
+        <div class="tab active" data-tab="all">All</div>
+        <div class="tab" data-tab="today">Today</div>
+        <div class="tab" data-tab="overdue">Overdue</div>
+        <div class="tab" data-tab="high">High Priority</div>
+      </div>
+      <div class="toolbar">
+        <input class="search" id="search" type="text" placeholder="Search tasks (title)…" aria-label="Search tasks" />
+        <div class="muted" id="listCount">0 items</div>
+      </div>
+      <ul id="list" role="list"></ul>
+      <div class="empty" id="emptyState" hidden>No tasks yet. Add your first task from the left panel ✨</div>
+    </section>
+
+    <footer class="card panel">
+      <div>
+        <strong>Tips:</strong> Press <span class="pill">Enter</span> to add. Click a title to edit. Use tabs to focus views.
+      </div>
+      <div class="muted">Data is saved locally (LocalStorage). <a class="link" href="https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage" target="_blank" rel="noreferrer">Learn more</a>.</div>
+    </footer>
+  </div>
+
+  <dialog id="editDialog">
+    <form method="dialog">
+      <div class="dialog-body">
+        <h3 style="margin:0 0 8px 0">Edit task</h3>
+        <div class="form">
+          <div>
+            <label for="editTitle">Title</label>
+            <input id="editTitle" type="text" required />
+          </div>
+          <div class="row">
+            <div>
+              <label for="editDue">Due date</label>
+              <input id="editDue" type="date" />
+            </div>
+            <div>
+              <label for="editPriority">Priority</label>
+              <select id="editPriority">
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button class="ghost" value="cancel">Cancel</button>
+        <button value="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="itemTemplate">
+    <li class="item">
+      <label class="check" title="Toggle complete">
+        <input type="checkbox" />
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+      </label>
+      <div>
+        <div class="title"></div>
+        <div class="meta"></div>
+      </div>
+      <div class="controls">
+        <button class="icon-btn" aria-label="Edit">✏️</button>
+        <button class="icon-btn" aria-label="Delete">🗑️</button>
+      </div>
+    </li>
+  </template>
+
+  <script>
+  // ====== Data Layer ======
+  const STORAGE_KEY = 'tasks-v1';
+  /** @typedef {{id:string, title:string, due?:string, priority:'low'|'medium'|'high', done:boolean, createdAt:number}} Task */
+
+  /** @type {Task[]} */
+  let tasks = [];
+  let filter = 'all'; // all | active | completed
+  let tab = 'all'; // all | today | overdue | high
+  let sortBy = null; // 'due' | 'priority'
+  let searchQuery = '';
+
+  const $ = sel => document.querySelector(sel);
+  const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+  function load(){
+    try{ tasks = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch{ tasks = []; }
+  }
+  function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
+
+  // ====== Helpers ======
+  function uid(){ return Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-3); }
+  function formatDate(iso){ if(!iso) return 'No due date'; const d = new Date(iso + 'T00:00:00'); return d.toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'}); }
+  function isToday(iso){ if(!iso) return false; const a=new Date(); a.setHours(0,0,0,0); const b=new Date(iso+'T00:00:00'); return a.getTime()===b.getTime(); }
+  function isOverdue(iso, done){ if(!iso) return false; const today=new Date(); today.setHours(0,0,0,0); const d=new Date(iso+'T00:00:00'); return !done && d < today; }
+
+  function priorityRank(p){ return p==='high'?0: p==='medium'?1: 2 }
+
+  // ====== Render ======
+  function render(){
+    const list = $('#list');
+    list.innerHTML = '';
+
+    // Filter pipeline
+    let view = tasks.slice();
+
+    if(filter==='active') view = view.filter(t=>!t.done);
+    if(filter==='completed') view = view.filter(t=>t.done);
+
+    if(tab==='today') view = view.filter(t=>isToday(t.due));
+    if(tab==='overdue') view = view.filter(t=>isOverdue(t.due, t.done));
+    if(tab==='high') view = view.filter(t=>t.priority==='high');
+
+    if(searchQuery) view = view.filter(t=> t.title.toLowerCase().includes(searchQuery));
+
+    if(sortBy==='due') view.sort((a,b)=> (a.due||'') .localeCompare(b.due||''));
+    if(sortBy==='priority') view.sort((a,b)=> priorityRank(a.priority)-priorityRank(b.priority));
+
+    $('#listCount').textContent = `${view.length} item${view.length!==1?'s':''}`;
+    $('#emptyState').hidden = view.length !== 0;
+
+    for(const t of view){
+      const node = renderItem(t);
+      list.appendChild(node);
+    }
+
+    // Progress / stats
+    const total = tasks.length;
+    const done = tasks.filter(t=>t.done).length;
+    const dueToday = tasks.filter(t=>isToday(t.due) && !t.done).length;
+    const pct = total? Math.round(done/total*100) : 0;
+
+    $('#progressFill').style.width = pct + '%';
+    $('#progressPct').textContent = pct + '%';
+    $('#statsLine').textContent = `${total} task${total!==1?'s':''} • ${done} completed • ${dueToday} due today`;
+  }
+
+  function renderItem(t){
+    const tpl = document.getElementById('itemTemplate');
+    const li = tpl.content.firstElementChild.cloneNode(true);
+    const label = li.querySelector('label.check');
+    const checkbox = li.querySelector('input[type="checkbox"]');
+    const title = li.querySelector('.title');
+    const meta = li.querySelector('.meta');
+
+    // checkbox state
+    checkbox.checked = t.done;
+    label.classList.toggle('done', t.done);
+
+    // title
+    title.textContent = t.title;
+    title.classList.toggle('strike', t.done);
+
+    // meta tags
+    meta.innerHTML = '';
+    const due = document.createElement('span');
+    due.className = 'tag';
+    due.textContent = formatDate(t.due) + (isOverdue(t.due, t.done)? ' • Overdue': isToday(t.due)? ' • Today' : '');
+    if(isOverdue(t.due, t.done)) due.style.borderColor = 'rgba(248,113,113,.6)';
+    meta.appendChild(due);
+
+    const pri = document.createElement('span');
+    pri.className = 'tag ' + (t.priority==='high'?'pri-high': t.priority==='medium'?'pri-med':'pri-low');
+    pri.textContent = 'Priority: ' + t.priority;
+    meta.appendChild(pri);
+
+    // handlers
+    label.addEventListener('click', (e)=>{
+      e.preventDefault(); // prevent dialog focus steal
+      t.done = !t.done; save(); render();
+    });
+
+    li.querySelector('[aria-label="Delete"]').addEventListener('click', ()=>{
+      if(confirm('Delete this task?')){ tasks = tasks.filter(x=>x.id!==t.id); save(); render(); }
+    });
+
+    li.querySelector('[aria-label="Edit"]').addEventListener('click', ()=> openEditor(t));
+
+    // quick edit: click title
+    title.addEventListener('click', ()=> openEditor(t));
+
+    return li;
+  }
+
+  // ====== Editor Dialog ======
+  const editDialog = document.getElementById('editDialog');
+  const editTitle = document.getElementById('editTitle');
+  const editDue = document.getElementById('editDue');
+  const editPriority = document.getElementById('editPriority');
+  let editing = null;
+
+  function openEditor(t){
+    editing = t;
+    editTitle.value = t.title;
+    editDue.value = t.due || '';
+    editPriority.value = t.priority;
+    editDialog.showModal();
+  }
+
+  editDialog.addEventListener('close', ()=>{
+    if(editDialog.returnValue === 'save' && editing){
+      editing.title = editTitle.value.trim();
+      editing.due = editDue.value || undefined;
+      editing.priority = editPriority.value;
+      save(); render();
+    }
+    editing = null;
+  });
+
+  // ====== Create / Controls ======
+  $('#createForm').addEventListener('submit', (e)=>{
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const title = String(data.get('title')||'').trim();
+    if(!title) return;
+    /** @type {Task} */
+    const t = { id: uid(), title, due: data.get('due')||undefined, priority: /** @type any */(data.get('priority'))||'medium', done:false, createdAt: Date.now() };
+    tasks.unshift(t); // add to top
+    e.currentTarget.reset();
+    save(); render();
+    $('#title').focus();
+  });
+
+  $$('.actions [data-filter]').forEach(btn=> btn.addEventListener('click', ()=>{
+    filter = btn.dataset.filter; render();
+  }));
+
+  $$('.actions [data-sort]').forEach(btn=> btn.addEventListener('click', ()=>{
+    sortBy = btn.dataset.sort; render();
+  }));
+
+  $('#clearCompleted').addEventListener('click', ()=>{
+    const n = tasks.filter(t=>t.done).length;
+    if(!n) return alert('No completed tasks to clear.');
+    if(confirm(`Clear ${n} completed task${n!==1?'s':''}?`)){
+      tasks = tasks.filter(t=>!t.done); save(); render();
+    }
+  });
+
+  // Tabs
+  $$('.tab').forEach(el=> el.addEventListener('click', ()=>{
+    $$('.tab').forEach(x=> x.classList.toggle('active', x===el));
+    tab = el.dataset.tab; render();
+  }));
+
+  // Search
+  $('#search').addEventListener('input', (e)=>{
+    searchQuery = e.target.value.toLowerCase(); render();
+  });
+
+  // Export / Import
+  $('#exportBtn').addEventListener('click', ()=>{
+    const blob = new Blob([JSON.stringify(tasks, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement('a'), {href:url, download:`tasks-export-${new Date().toISOString().slice(0,10)}.json`});
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  });
+
+  $('#importFile').addEventListener('change', async (e)=>{
+    const file = e.target.files?.[0]; if(!file) return;
+    try{
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if(!Array.isArray(data)) throw new Error('Invalid file');
+      // basic sanitize
+      const cleaned = data.map(x=> ({
+        id: String(x.id||uid()),
+        title: String(x.title||'Untitled').slice(0,200),
+        due: x.due? String(x.due).slice(0,10): undefined,
+        priority: ['low','medium','high'].includes(x.priority)? x.priority: 'medium',
+        done: Boolean(x.done),
+        createdAt: Number(x.createdAt)||Date.now()
+      }));
+      tasks = cleaned; save(); render();
+      alert('Import successful.');
+    }catch(err){ alert('Failed to import: '+ err.message); }
+    e.target.value = '';
+  });
+
+  // Keyboard: Enter in title -> submit
+  $('#title').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); $('#createForm').requestSubmit(); }});
+
+  // Boot
+  load();
+  render();
+  </script>
+</body>
+</html>
